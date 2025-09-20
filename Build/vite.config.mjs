@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import path from 'path'
 
 export default defineConfig({
-  root: '.', 
+  root: './', 
   publicDir: 'public',
   build: {
     outDir: 'dist',
