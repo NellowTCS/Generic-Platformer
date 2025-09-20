@@ -29,10 +29,11 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run build script
+      - name: Run build
         run: |
-          chmod +x Build/Buildscripts/build.sh
-          ./Build/Buildscripts/build.sh
+          cd Build
+          npm install
+          npm run build
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
