@@ -1,23 +1,23 @@
 {
-  "name": "web-template",
+  "name": "genericplatformer",
   "version": "0.1.0",
   "description": "My typical web dev starter project.",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
-    "build": "./Buildscripts/build.sh",
+    "build": "vite build",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/NellowTCS/Web-Template.git"
+    "url": "git+https://github.com/NellowTCS/Generic-Platformer.git"
   },
   "author": "NellowTCS",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/NellowTCS/Web-Template/issues"
+    "url": "https://github.com/NellowTCS/Generic-Platformerformer/issues"
   },
-  "homepage": "https://github.com/NellowTCS/Web-Template#readme",
+  "homepage": "https://github.com/NellowTCS/Generic-Platformer#readme",
   "dependencies": {
     "vite": "^7.1.3"
   }

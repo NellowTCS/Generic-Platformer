@@ -1,19 +1,19 @@
 {
-  "name": "Web-Template",
-  "short_name": "Web-Template",
-  "start_url": "/Web-Template/",
-  "scope": "/Web-Template/",
+  "name": "Generic Platformer",
+  "short_name": "Generic Platformer",
+  "start_url": "/Generic-Platformer/",
+  "scope": "/Generic-Platformer/",
   "display": "standalone",
   "background_color": "#2196f3", 
   "theme_color": "#2196f3",
   "icons": [
     {
-      "src": "/Web-Template/favicon.png",
+      "src": "/Generic-Platformer/favicon.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/Web-Template/favicon.png",
+      "src": "/Generic-Platformer/favicon.png",
       "sizes": "512x512",
       "type": "image/png"
     }

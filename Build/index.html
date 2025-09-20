@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>Generic Platformer</title>
+  <link rel="stylesheet" href="./styles/styles.css">
+</head>
+
+<body class="game-mode">
+  <div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+    <div id="menuUI">
+      <h1>Generic Platformer</h1>
+      <button id="startGame">New Game</button>
+      <button id="loadGame">Load Game</button>
+      <button id="levelSelect">Level Select</button>
+      <button id="openCreator">Level Creator</button>
+    </div>
+    <div id="levelSelector">
+      <h2>Select a Level</h2>
+      <ul id="levelList"></ul>
+      <div id="levelSelectorActions" style="display:none;">
+        <button id="playSelectedLevel">Play</button>
+        <button id="editSelectedLevel">Edit</button>
+        <button id="deleteSelectedLevel">Delete</button>
+      </div>
+      <button id="backToMenuFromSelector">Back</button>
+    </div>
+    <div id="creatorControls">
+      <label>Level Name: <input type="text" id="levelName" value="My Level"></label>
+      <label>Rows: <input type="number" id="creatorRows" value="19" min="5" max="50"></label>
+      <label>Cols: <input type="number" id="creatorCols" value="25" min="5" max="50"></label>
+      <button id="resizeLevel">Resize</button>
+      <div id="tilePalette">
+        <span>Tile: </span>
+        <div style="display: flex; flex-wrap: wrap;">
+          <div><button data-tile="0" title="Empty">□</button><label>Empty</label></div>
+          <div><button data-tile="1" title="Wall">█</button><label>Wall</label></div>
+          <div><button data-tile="2" title="Spikes">▲</button><label>Spikes</label></div>
+          <div><button data-tile="3" title="Lava">~</button><label>Lava</label></div>
+          <div><button data-tile="4" title="Finish">★</button><label>Finish</label></div>
+          <div><button data-tile="5" title="Coin">●</button><label>Coin</label></div>
+          <div><button data-tile="6" title="Start">P</button><label>Start</label></div>
+        </div>
+      </div>
+      <button id="undoEdit">Undo</button>
+      <button id="redoEdit">Redo</button>
+      <button id="saveLevel">Save</button>
+      <button id="exportLevel">Export</button>
+      <button id="importLevel">Import</button>
+      <textarea id="importExportArea" style="width:100%; height:80px; display:none;"></textarea>
+      <!-- 100 * 0.8 -->
+      <button id="backToMenuFromCreator">Back</button>
+    </div>
+  </div>
+
+  <script src="./src/main.js"></script>
+</body>
+
+</html>
