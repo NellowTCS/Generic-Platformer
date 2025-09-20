@@ -9,16 +9,6 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: path.resolve(__dirname, 'index.html'),
-      output: {
-        entryFileNames: 'main.js',
-        chunkFileNames: 'main.js',
-        assetFileNames: (assetInfo) => {
-          if (assetInfo.name && assetInfo.name.endsWith('.css')) {
-            return 'styles.css'
-          }
-          return assetInfo.name || 'asset'
-        },
-      },
     },
   },
   resolve: {
