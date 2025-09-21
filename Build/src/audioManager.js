@@ -1,22 +1,75 @@
+import { Howl } from 'howler';
+
 export class AudioManager {
     constructor() {
         this.sounds = {
-            jump: new Audio('/Sounds/Soundeffects/jump.mp3'),
-            coin: new Audio('/Sounds/Soundeffects/coin.mp3'),
-            death: new Audio('/Sounds/Soundeffects/death.mp3'),
-            win: new Audio('/Sounds/Soundeffects/win.mp3')
+            jump: new Howl({
+                src: ['/Sounds/Soundeffects/jump.mp3'],
+                volume: 0.5,
+                preload: true
+            }),
+            coin: new Howl({
+                src: ['/Sounds/Soundeffects/coin.mp3'],
+                volume: 0.5,
+                preload: true
+            }),
+            death: new Howl({
+                src: ['/Sounds/Soundeffects/death.mp3'],
+                volume: 0.5,
+                preload: true
+            }),
+            win: new Howl({
+                src: ['/Sounds/Soundeffects/win.mp3'],
+                volume: 0.5,
+                preload: true
+            })
         };
-        Object.values(this.sounds).forEach(sound => {
-            sound.volume = 0.5;
-            sound.preload = 'auto';
-        });
     }
 
     play(soundName) {
         const sound = this.sounds[soundName];
         if (sound) {
-            sound.currentTime = 0;
-            sound.play().catch(e => console.log('Audio play failed:', e));
+            sound.stop(); // Stop any currently playing instance
+            sound.play();
         }
+    }
+
+    setVolume(soundName, volume) {
+        const sound = this.sounds[soundName];
+        if (sound) {
+            sound.volume(volume);
+        }
+    }
+
+    setGlobalVolume(volume) {
+        Object.values(this.sounds).forEach(sound => {
+            sound.volume(volume);
+        });
+    }
+
+    mute(soundName) {
+        const sound = this.sounds[soundName];
+        if (sound) {
+            sound.mute(true);
+        }
+    }
+
+    unmute(soundName) {
+        const sound = this.sounds[soundName];
+        if (sound) {
+            sound.mute(false);
+        }
+    }
+
+    muteAll() {
+        Object.values(this.sounds).forEach(sound => {
+            sound.mute(true);
+        });
+    }
+
+    unmuteAll() {
+        Object.values(this.sounds).forEach(sound => {
+            sound.mute(false);
+        });
     }
 }

@@ -4,6 +4,7 @@ import { LevelManager } from './levelManager.js';
 import { FIXED_WINDOW_WIDTH, FIXED_WINDOW_HEIGHT } from './utils.js';
 import { Renderer } from './renderer.js';
 import { UIManager } from './uiManager.js';
+import { PhysicsManager } from './physicsManager.js';
 
 class Game {
     constructor() {
@@ -15,6 +16,7 @@ class Game {
         this.level = { matrix: [], name: "Default Level" };
         this.history = { undo: [], redo: [] };
         this.player = new Player();
+        this.physics = null; // Will be initialized after canvas is ready
         this.setupConstants();
         this.selectedTile = 1;
         this.isDragging = false;
@@ -54,11 +56,13 @@ class Game {
             this.levelManager = new LevelManager(this.db);
             this.renderer = new Renderer(this.ctx);
             this.uiManager = new UIManager(this);
+            this.physics = new PhysicsManager(this.canvas, this);
             
             await this.levelManager.loadDefaultLevel(this.builtInLevels, this.level);
             this.adjustCanvasSize();
             this.resetGameState();
             this.player.setStartPosition(this.level.matrix, this.tileSize.game);
+            this.initializePhysics();
         } catch (error) {
             console.error("Database initialization failed:", error);
         }
@@ -81,80 +85,63 @@ class Game {
         this.player.height = this.tileSize.game * 0.9;
     }
 
+    initializePhysics() {
+        if (this.physics) {
+            this.physics.createLevel(this.level.matrix, this.tileSize.game);
+            this.physics.createPlayer(this.player.x, this.player.y, this.player.width, this.player.height);
+        }
+    }
+
     resetGameState() {
         this.player.resetState();
         this.keys.clear();
+        if (this.physics) {
+            this.physics.resetPlayer();
+        }
     }
 
     updateGame(deltaTime) {
-        const speed = this.player.speed * deltaTime * 60;
-
-        this.player.dx = (this.keys.has("ArrowRight") || this.keys.has("d")) ? speed :
-            (this.keys.has("ArrowLeft") || this.keys.has("a")) ? -speed : 0;
-
-        this.player.wallSliding = !this.player.onGround && this.player.dy > 0 && (
-            this.checkWallCollision(this.player.x - 1, this.player.y) ||
-            this.checkWallCollision(this.player.x + this.player.width + 1, this.player.y)
-        );
-
-        if (this.player.wallSliding) {
-            this.player.wallDir = this.checkWallCollision(this.player.x - 1, this.player.y) ? -1 : 1;
-            this.player.dy = Math.min(this.player.dy, 2);
-            this.player.canDoubleJump = true;
+        if (this.physics) {
+            // Handle input through physics manager
+            this.physics.handlePlayerInput(this.keys);
+            
+            // Update physics simulation
+            this.physics.update();
+            
+            // Update camera and check for level completion/collection
+            this.updateCamera();
         }
+    }
 
-        const jumpKeys = this.keys.has("ArrowUp") || this.keys.has("w") || this.keys.has(" ");
-        if (jumpKeys && !this.keys.jumpPressed) {
-            if (this.player.onGround) {
-                this.player.dy = this.player.jumpForce;
-                this.player.onGround = false;
-                this.player.canDoubleJump = true;
-                this.audio.play("jump");
-            } else if (this.player.wallSliding) {
-                this.player.dy = this.player.wallJumpForceY;
-                this.player.dx = this.player.wallJumpForceX * -this.player.wallDir;
-                this.player.wallSliding = false;
-                this.player.canDoubleJump = true;
-                this.audio.play("jump");
-            } else if (this.player.canDoubleJump) {
-                this.player.dy = this.player.jumpForce * 0.8;
-                this.player.canDoubleJump = false;
-                this.audio.play("jump");
-            }
-            this.keys.jumpPressed = true;
-        }
-        if (!jumpKeys) this.keys.jumpPressed = false;
-
-        this.player.dy += this.player.gravity * deltaTime * 60;
-        this.player.dy = Math.min(this.player.dy, this.player.maxFallSpeed);
-
-        const steps = Math.ceil(Math.max(Math.abs(this.player.dx), Math.abs(this.player.dy)));
-        for (let i = 0; i < steps; i++) {
-            const stepX = this.player.dx / steps;
-            const stepY = this.player.dy / steps;
-
-            if (!this.checkCollision(this.player.x + stepX, this.player.y)) {
-                this.player.x += stepX;
-            } else {
-                this.player.dx = 0;
-                this.player.wallSliding = false;
-            }
-
-            if (!this.checkCollision(this.player.x, this.player.y + stepY)) {
-                this.player.y += stepY;
-                this.player.onGround = false;
-            } else {
-                this.player.dy = 0;
-                if (stepY > 0) {
-                    this.player.onGround = true;
-                    this.player.canDoubleJump = true;
-                }
-                this.player.wallSliding = false;
+    // Callback methods for physics manager
+    handlePlayerDeath() {
+        this.player.lives--;
+        this.audio.play("death");
+        if (this.player.lives <= 0) {
+            alert("Game Over! Final Score: " + this.score);
+            this.setState("menu");
+        } else {
+            this.resetGameState();
+            this.player.setStartPosition(this.level.matrix, this.tileSize.game);
+            if (this.physics) {
+                this.physics.setPlayerPosition(this.player.x, this.player.y);
             }
         }
+    }
 
-        this.updateCamera();
-        this.checkTileInteractions();
+    handleLevelComplete() {
+        this.audio.play("win");
+        alert("Level Completed! Score: " + this.score);
+        this.setState("menu");
+    }
+
+    handleCoinCollect(coinBody) {
+        if (coinBody.gridPosition) {
+            const { r, c } = coinBody.gridPosition;
+            this.level.matrix[r][c] = 0;
+        }
+        this.score += 10;
+        this.audio.play("coin");
     }
 
     checkCollision(x, y) {
@@ -267,6 +254,9 @@ class Game {
             document.getElementById("creatorRows").value = this.level.matrix.length;
             document.getElementById("creatorCols").value = this.level.matrix[0].length;
             document.getElementById("levelName").value = this.level.name;
+        }
+        if (newState === "game" && this.physics) {
+            this.initializePhysics();
         }
     }
 
