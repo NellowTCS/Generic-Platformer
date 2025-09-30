@@ -1,10 +1,13 @@
 import { AudioManager } from './audioManager.js';
 import { Player } from './player.js';
 import { LevelManager } from './levelManager.js';
-import { FIXED_WINDOW_WIDTH, FIXED_WINDOW_HEIGHT } from './utils.js';
 import { Renderer } from './renderer.js';
 import { UIManager } from './uiManager.js';
 import { PhysicsManager } from './physicsManager.js';
+
+// Game constants
+export const FIXED_WINDOW_WIDTH = 640; // 800 * 0.8
+export const FIXED_WINDOW_HEIGHT = 480; // 600 * 0.8
 
 class Game {
     constructor() {

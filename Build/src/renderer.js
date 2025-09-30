@@ -5,7 +5,7 @@ export class Renderer {
 
     renderTile(tile, x, y, size) {
         switch (tile) {
-            case 1: this.ctx.fillStyle = "#533483"; this.ctx.fillRect(x, y, size, size); break;
+            case 1: this.ctx.fillStyle = "#134f98ff"; this.ctx.fillRect(x, y, size, size); break;
             case 2: this.ctx.fillStyle = "#e94560";
                 this.ctx.beginPath();
                 this.ctx.moveTo(x + size / 2, y);
