@@ -1,7 +1,8 @@
+import { Application } from 'pixi.js';
 import { AudioManager } from './audioManager.js';
 import { Player } from './player.js';
 import { LevelManager } from './levelManager.js';
-import { Renderer } from './renderer.js';
+import { PixiRenderer } from './pixiRenderer.js';
 import { UIManager } from './uiManager.js';
 import { PhysicsManager } from './physicsManager.js';
 
@@ -12,8 +13,8 @@ export const FIXED_WINDOW_HEIGHT = 480; // 600 * 0.8
 class Game {
     constructor() {
         this.state = "menu";
-        this.canvas = document.getElementById("gameCanvas");
-        this.ctx = this.canvas.getContext("2d");
+        this.app = null;
+        this.canvas = null;
         this.audio = new AudioManager();
         this.tileSize = { game: 0, creator: 32 }; // 40 * 0.8
         this.level = { matrix: [], name: "Default Level" };
@@ -55,9 +56,19 @@ class Game {
                 request.onerror = (e) => reject(e);
             });
             
+            // Initialize PixiJS application
+            this.app = new Application();
+            await this.app.init({
+                canvas: document.getElementById("gameCanvas"),
+                width: this.FIXED_WINDOW_WIDTH,
+                height: this.FIXED_WINDOW_HEIGHT,
+                background: '#16213e'
+            });
+            this.canvas = this.app.canvas;
+
             // Initialize class instances after DB is ready
             this.levelManager = new LevelManager(this.db);
-            this.renderer = new Renderer(this.ctx);
+            this.renderer = new PixiRenderer(this.app);
             this.uiManager = new UIManager(this);
             this.physics = new PhysicsManager(this.canvas, this);
             
@@ -75,13 +86,18 @@ class Game {
         const cols = this.level.matrix[0]?.length || 25;
         const rows = this.level.matrix.length || 19;
 
+        let width, height;
         if (this.state === "game" || this.state === "menu" || this.state === "levelSelector") {
             this.tileSize.game = Math.min(this.FIXED_WINDOW_WIDTH / 20, this.FIXED_WINDOW_HEIGHT / 15);
-            this.canvas.width = this.FIXED_WINDOW_WIDTH;
-            this.canvas.height = this.FIXED_WINDOW_HEIGHT;
+            width = this.FIXED_WINDOW_WIDTH;
+            height = this.FIXED_WINDOW_HEIGHT;
         } else if (this.state === "creator") {
-            this.canvas.width = this.tileSize.creator * cols;
-            this.canvas.height = this.tileSize.creator * rows;
+            width = this.tileSize.creator * cols;
+            height = this.tileSize.creator * rows;
+        }
+
+        if (this.app) {
+            this.app.renderer.resize(width, height);
         }
 
         this.player.width = this.tileSize.game * 0.9;
@@ -215,15 +231,11 @@ class Game {
     }
 
     renderGame() {
-        this.renderer.renderGame(this.canvas, this.level, this.player, this.camera, this.tileSize.game, this.score, this.player.lives);
+        this.renderer.renderGame(this.level, this.player, this.camera, this.tileSize.game, this.score, this.player.lives);
     }
 
     renderCreator() {
-        this.renderer.renderCreator(this.canvas, this.level, this.tileSize.creator);
-    }
-
-    renderTile(tile, x, y, size) {
-        this.renderer.renderTile(tile, x, y, size);
+        this.renderer.renderCreator(this.level, this.tileSize.creator);
     }
 
     gameLoop(timestamp) {
