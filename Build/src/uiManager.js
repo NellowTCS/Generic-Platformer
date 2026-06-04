@@ -1,43 +1,67 @@
+import { bindEvent, bindVisibility, bindClass, bindStyle, bindHtml, bindInputValue, derived, path } from '@nisoku/sairin';
+import { stateSig, selectedTileSig, isDraggingSig, importExportHidden, actionsHidden, levelSelected, selectedIsBuiltIn, activeKeys, levelData, selectedIdx, levelListHtml, importExportText, levelNameInput, creatorRowsInput, creatorColsInput } from './signals.js';
+import { els } from './dom.js';
 import { debounce } from 'lodash';
 
 export class UIManager {
     constructor(game) {
         this.game = game;
-        this.bindEvents();
         this.setupUI();
     }
 
-    bindEvents() {
-        document.addEventListener("keydown", (e) => this.game.keys.add(e.key));
-        document.addEventListener("keyup", (e) => this.game.keys.delete(e.key));
-        window.addEventListener("resize", debounce(() => this.game.adjustCanvasSize(), 100));
-
-        this.game.canvas.addEventListener("mousedown", (e) => {
-            this.game.isDragging = this.game.state === "creator";
-            if (this.game.state === "creator") this.handleCanvasClick(e, true);
-        });
-        this.game.canvas.addEventListener("mousemove", (e) => {
-            if (this.game.isDragging) this.handleCanvasClick(e, false);
-        });
-        this.game.canvas.addEventListener("mouseup", () => this.game.isDragging = false);
-    }
-
-    handleCanvasClick(e, pushUndo) {
-        if (this.game.state !== "creator") return;
-        const rect = this.game.canvas.getBoundingClientRect();
-        const col = Math.floor((e.clientX - rect.left + window.scrollX) / this.game.tileSize.creator);
-        const row = Math.floor((e.clientY - rect.top + window.scrollY) / this.game.tileSize.creator);
-        if (row >= 0 && row < this.game.level.matrix.length && col >= 0 && col < this.game.level.matrix[0].length) {
-            if (pushUndo) {
-                this.game.history.undo.push(JSON.parse(JSON.stringify(this.game.level.matrix)));
-                this.game.history.redo = [];
-            }
-            this.game.level.matrix[row][col] = this.game.selectedTile;
-        }
-    }
-
     setupUI() {
-        document.getElementById("startGame").addEventListener("click", async () => {
+        bindVisibility(els.menuUI,
+            derived(path("ui", "isMenu"), () => stateSig.get() === "menu"));
+        bindVisibility(els.levelSelector,
+            derived(path("ui", "isLevelSelector"), () => stateSig.get() === "levelSelector"));
+        bindVisibility(els.creatorControls,
+            derived(path("ui", "isCreator"), () => stateSig.get() === "creator"));
+        bindClass(els.body,
+            derived(path("ui", "bodyClass"), () => stateSig.get() === "creator" ? "creator-mode" : "game-mode"));
+
+        els.tilePaletteBtns.forEach(btn => {
+            const tile = parseInt(btn.getAttribute("data-tile"));
+            const palettePath = path("ui", "palette", String(tile));
+            bindStyle(btn, "backgroundColor",
+                derived(palettePath, () => selectedTileSig.get() === tile ? "#7851a9" : "#533483"));
+        });
+
+        bindVisibility(els.importExportArea, derived(path("ui", "importExportVisible"), () => !importExportHidden.get()));
+        bindVisibility(els.levelSelectorActions, derived(path("ui", "actionsVisible"), () => levelSelected.get()));
+        bindStyle(els.deleteSelectedLevel, "display",
+            derived(path("ui", "deleteDisplay"), () => {
+                if (!levelSelected.get()) return "none";
+                return selectedIsBuiltIn.get() ? "none" : "inline";
+            }));
+
+        bindHtml(els.levelList, levelListHtml);
+
+        bindInputValue(els.levelName, levelNameInput);
+        bindInputValue(els.creatorRows, creatorRowsInput);
+        bindInputValue(els.creatorCols, creatorColsInput);
+        bindInputValue(els.importExportArea, importExportText);
+
+        bindEvent(els.doc, "keydown", (e) => activeKeys.set(e.key, true));
+        bindEvent(els.doc, "keyup", (e) => { activeKeys.delete(e.key); });
+        bindEvent(els.win, "resize", debounce(() => this.game.adjustCanvasSize(), 100));
+
+        bindEvent(els.tilePalette, "click", (e) => {
+            const btn = e.target.closest("button");
+            if (btn && btn.hasAttribute("data-tile")) {
+                selectedTileSig.set(parseInt(btn.getAttribute("data-tile")));
+            }
+        });
+
+        bindEvent(this.game.canvas, "mousedown", (e) => {
+            isDraggingSig.set(stateSig.get() === "creator");
+            if (stateSig.get() === "creator") this.handleCanvasClick(e, true);
+        });
+        bindEvent(this.game.canvas, "mousemove", (e) => {
+            if (isDraggingSig.get()) this.handleCanvasClick(e, false);
+        });
+        bindEvent(this.game.canvas, "mouseup", () => isDraggingSig.set(false));
+
+        bindEvent(els.startGame, "click", async () => {
             await this.game.levelManager.loadDefaultLevel(this.game.builtInLevels, this.game.level);
             this.game.adjustCanvasSize();
             this.game.resetGameState();
@@ -47,7 +71,7 @@ export class UIManager {
             this.game.player.lives = 3;
         });
 
-        document.getElementById("loadGame").addEventListener("click", () => {
+        bindEvent(els.loadGame, "click", () => {
             this.game.loadProgress(async progress => {
                 if (progress) {
                     this.game.score = progress.score;
@@ -63,21 +87,16 @@ export class UIManager {
             });
         });
 
-        document.getElementById("levelSelect").addEventListener("click", () => {
-            this.game.setState("levelSelector");
-        });
-
-        document.getElementById("openCreator").addEventListener("click", () => {
+        bindEvent(els.levelSelect, "click", () => this.game.setState("levelSelector"));
+        bindEvent(els.openCreator, "click", () => {
             this.game.setState("creator");
             this.game.history.undo = [];
             this.game.history.redo = [];
         });
+        bindEvent(els.backToMenuFromSelector, "click", () => this.game.setState("menu"));
+        bindEvent(els.backToMenuFromCreator, "click", () => this.game.setState("menu"));
 
-        document.getElementById("backToMenuFromSelector").addEventListener("click", () => {
-            this.game.setState("menu");
-        });
-
-        document.getElementById("playSelectedLevel").addEventListener("click", () => {
+        bindEvent(els.playSelectedLevel, "click", () => {
             if (this.game.selectedLevel) {
                 this.game.level.matrix = JSON.parse(JSON.stringify(this.game.selectedLevel.matrix));
                 this.game.level.name = this.game.selectedLevel.name;
@@ -90,7 +109,7 @@ export class UIManager {
             }
         });
 
-        document.getElementById("editSelectedLevel").addEventListener("click", () => {
+        bindEvent(els.editSelectedLevel, "click", () => {
             if (this.game.selectedLevel) {
                 this.game.level.matrix = JSON.parse(JSON.stringify(this.game.selectedLevel.matrix));
                 this.game.level.name = this.game.selectedLevel.name;
@@ -100,8 +119,8 @@ export class UIManager {
             }
         });
 
-        document.getElementById("deleteSelectedLevel").addEventListener("click", async () => {
-            if (this.game.selectedLevel && !this.game.builtInLevels.includes(this.game.selectedLevel)) {
+        bindEvent(els.deleteSelectedLevel, "click", async () => {
+            if (this.game.selectedLevel && !this.game.selectedLevel._builtin) {
                 if (confirm(`Delete ${this.game.selectedLevel.name}?`)) {
                     await this.game.levelManager.deleteLevel(this.game.selectedLevel.name);
                     this.game.populateLevelList();
@@ -109,13 +128,12 @@ export class UIManager {
             }
         });
 
-        document.getElementById("resizeLevel").addEventListener("click", () => {
-            const rows = Math.min(50, Math.max(5, parseInt(document.getElementById("creatorRows").value)));
-            const cols = Math.min(50, Math.max(5, parseInt(document.getElementById("creatorCols").value)));
+        bindEvent(els.resizeLevel, "click", () => {
+            const rows = Math.min(50, Math.max(5, parseInt(creatorRowsInput.get()) || 19));
+            const cols = Math.min(50, Math.max(5, parseInt(creatorColsInput.get()) || 25));
             this.game.history.undo.push(JSON.parse(JSON.stringify(this.game.level.matrix)));
             this.game.history.redo = [];
             const newMatrix = Array(rows).fill().map(() => Array(cols).fill(0));
-
             for (let r = 0; r < Math.min(rows, this.game.level.matrix.length); r++) {
                 for (let c = 0; c < Math.min(cols, this.game.level.matrix[0].length); c++) {
                     newMatrix[r][c] = this.game.level.matrix[r][c] || 0;
@@ -125,15 +143,7 @@ export class UIManager {
             this.game.adjustCanvasSize();
         });
 
-        document.querySelectorAll("#tilePalette button").forEach(btn => {
-            btn.addEventListener("click", () => {
-                this.game.selectedTile = parseInt(btn.getAttribute("data-tile"));
-                document.querySelectorAll("#tilePalette button").forEach(b => b.style.backgroundColor = "#533483");
-                btn.style.backgroundColor = "#7851a9";
-            });
-        });
-
-        document.getElementById("undoEdit").addEventListener("click", () => {
+        bindEvent(els.undoEdit, "click", () => {
             if (this.game.history.undo.length > 0) {
                 this.game.history.redo.push(JSON.parse(JSON.stringify(this.game.level.matrix)));
                 this.game.level.matrix = this.game.history.undo.pop();
@@ -141,7 +151,7 @@ export class UIManager {
             }
         });
 
-        document.getElementById("redoEdit").addEventListener("click", () => {
+        bindEvent(els.redoEdit, "click", () => {
             if (this.game.history.redo.length > 0) {
                 this.game.history.undo.push(JSON.parse(JSON.stringify(this.game.level.matrix)));
                 this.game.level.matrix = this.game.history.redo.pop();
@@ -149,8 +159,8 @@ export class UIManager {
             }
         });
 
-        document.getElementById("saveLevel").addEventListener("click", async () => {
-            this.game.level.name = document.getElementById("levelName").value || "Unnamed Level";
+        bindEvent(els.saveLevel, "click", async () => {
+            this.game.level.name = levelNameInput.get() || "Unnamed Level";
             if (!this.game.levelManager.validateLevel(this.game.level.matrix)) {
                 alert("Level must have a start (P) and finish (★) position!");
                 return;
@@ -159,18 +169,16 @@ export class UIManager {
             alert(`Level saved as: ${this.game.level.name}`);
         });
 
-        document.getElementById("exportLevel").addEventListener("click", () => {
-            const data = { name: this.game.level.name, matrix: this.game.level.matrix };
-            document.getElementById("importExportArea").style.display = "block";
-            document.getElementById("importExportArea").value = JSON.stringify(data);
+        bindEvent(els.exportLevel, "click", () => {
+            importExportText.set(JSON.stringify({ name: this.game.level.name, matrix: this.game.level.matrix }));
+            importExportHidden.set(false);
         });
 
-        document.getElementById("importLevel").addEventListener("click", () => {
-            const area = document.getElementById("importExportArea");
-            area.style.display = "block";
-            if (area.value) {
+        bindEvent(els.importLevel, "click", () => {
+            importExportHidden.set(false);
+            if (importExportText.get()) {
                 try {
-                    const data = JSON.parse(area.value);
+                    const data = JSON.parse(importExportText.get());
                     if (data.name && data.matrix) {
                         if (!this.game.levelManager.validateLevel(data.matrix)) {
                             alert("Imported level must have a start (P) and finish (★) position!");
@@ -178,9 +186,9 @@ export class UIManager {
                         }
                         this.game.level.name = data.name;
                         this.game.level.matrix = data.matrix;
-                        document.getElementById("levelName").value = this.game.level.name;
-                        document.getElementById("creatorRows").value = this.game.level.matrix.length;
-                        document.getElementById("creatorCols").value = this.game.level.matrix[0].length;
+                        levelNameInput.set(this.game.level.name);
+                        creatorRowsInput.set(String(this.game.level.matrix.length));
+                        creatorColsInput.set(String(this.game.level.matrix[0].length));
                         this.game.adjustCanvasSize();
                         this.game.history.undo = [];
                         this.game.history.redo = [];
@@ -192,8 +200,31 @@ export class UIManager {
             }
         });
 
-        document.getElementById("backToMenuFromCreator").addEventListener("click", () => {
-            this.game.setState("menu");
+        bindEvent(els.levelList, "click", (e) => {
+            const li = e.target.closest("li");
+            if (!li) return;
+            const idx = parseInt(li.dataset.index);
+            const data = levelData.get();
+            if (idx >= 0 && idx < data.length) {
+                this.game.selectedLevel = data[idx];
+                selectedIdx.set(idx);
+                levelSelected.set(true);
+                selectedIsBuiltIn.set(data[idx]._builtin);
+            }
         });
+    }
+
+    handleCanvasClick(e, pushUndo) {
+        if (stateSig.get() !== "creator") return;
+        const rect = this.game.canvas.getBoundingClientRect();
+        const col = Math.floor((e.clientX - rect.left + window.scrollX) / this.game.tileSize.creator);
+        const row = Math.floor((e.clientY - rect.top + window.scrollY) / this.game.tileSize.creator);
+        if (row >= 0 && row < this.game.level.matrix.length && col >= 0 && col < this.game.level.matrix[0].length) {
+            if (pushUndo) {
+                this.game.history.undo.push(JSON.parse(JSON.stringify(this.game.level.matrix)));
+                this.game.history.redo = [];
+            }
+            this.game.level.matrix[row][col] = selectedTileSig.get();
+        }
     }
 }

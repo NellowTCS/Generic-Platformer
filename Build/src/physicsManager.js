@@ -305,8 +305,8 @@ export class PhysicsManager {
         // Jump input handling
         const jumpKeys = keys.has("ArrowUp") || keys.has("w") || keys.has(" ");
 
-        if (jumpKeys && !keys.jumpPressed) {
-            keys.jumpPressed = true;
+        if (jumpKeys && !keys.get("jumpPressed")) {
+            keys.set("jumpPressed", true);
 
             if (this.playerOnGround || this.coyoteTime > 0) {
                 // Ground jump
@@ -339,7 +339,7 @@ export class PhysicsManager {
         }
 
         if (!jumpKeys) {
-            keys.jumpPressed = false;
+            keys.set("jumpPressed", false);
         }
 
         // Horizontal movement

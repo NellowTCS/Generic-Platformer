@@ -5,14 +5,24 @@ import { LevelManager } from './levelManager.js';
 import { PixiRenderer } from './pixiRenderer.js';
 import { UIManager } from './uiManager.js';
 import { PhysicsManager } from './physicsManager.js';
+import { stateSig, scoreSig, selectedTileSig, isDraggingSig, levelSelected, selectedIsBuiltIn, activeKeys, levelData, selectedIdx, levelNameInput, creatorRowsInput, creatorColsInput } from './signals.js';
+import { els } from './dom.js';
 
 // Game constants
 export const FIXED_WINDOW_WIDTH = 640; // 800 * 0.8
 export const FIXED_WINDOW_HEIGHT = 480; // 600 * 0.8
 
 class Game {
+    get state() { return stateSig.get(); }
+    set state(v) { stateSig.set(v); }
+    get score() { return scoreSig.get(); }
+    set score(v) { scoreSig.set(v); }
+    get selectedTile() { return selectedTileSig.get(); }
+    set selectedTile(v) { selectedTileSig.set(v); }
+    get isDragging() { return isDraggingSig.get(); }
+    set isDragging(v) { isDraggingSig.set(v); }
+
     constructor() {
-        this.state = "menu";
         this.app = null;
         this.canvas = null;
         this.audio = new AudioManager();
@@ -22,8 +32,6 @@ class Game {
         this.player = new Player();
         this.physics = null; // Will be initialized after canvas is ready
         this.setupConstants();
-        this.selectedTile = 1;
-        this.isDragging = false;
         this.builtInLevels = [{
             name: "Level 1",
             matrix: Array(19).fill().map(() => Array(25).fill(0))
@@ -34,7 +42,6 @@ class Game {
     setupConstants() {
         this.FIXED_WINDOW_WIDTH = FIXED_WINDOW_WIDTH;
         this.FIXED_WINDOW_HEIGHT = FIXED_WINDOW_HEIGHT;
-        this.keys = new Set();
         this.score = 0;
         this.camera = { x: 0, y: 0 };
     }
@@ -59,7 +66,7 @@ class Game {
             // Initialize PixiJS application
             this.app = new Application();
             await this.app.init({
-                canvas: document.getElementById("gameCanvas"),
+                canvas: els.gameCanvas,
                 width: this.FIXED_WINDOW_WIDTH,
                 height: this.FIXED_WINDOW_HEIGHT,
                 background: '#16213e'
@@ -113,7 +120,7 @@ class Game {
 
     resetGameState() {
         this.player.resetState();
-        this.keys.clear();
+        activeKeys.clear();
         if (this.physics) {
             this.physics.resetPlayer();
         }
@@ -122,7 +129,7 @@ class Game {
     updateGame(deltaTime) {
         if (this.physics) {
             // Handle input through physics manager
-            this.physics.handlePlayerInput(this.keys);
+            this.physics.handlePlayerInput(activeKeys);
             
             // Update physics simulation
             this.physics.update();
@@ -259,16 +266,12 @@ class Game {
     setState(newState) {
         this.state = newState;
         this.resetGameState();
-        document.getElementById("menuUI").style.display = newState === "menu" ? "block" : "none";
-        document.getElementById("levelSelector").style.display = newState === "levelSelector" ? "block" : "none";
-        document.getElementById("creatorControls").style.display = newState === "creator" ? "block" : "none";
-        document.body.className = newState === "creator" ? "creator-mode" : "game-mode";
         this.adjustCanvasSize();
         if (newState === "levelSelector") this.populateLevelList();
         if (newState === "creator") {
-            document.getElementById("creatorRows").value = this.level.matrix.length;
-            document.getElementById("creatorCols").value = this.level.matrix[0].length;
-            document.getElementById("levelName").value = this.level.name;
+            creatorRowsInput.set(String(this.level.matrix.length));
+            creatorColsInput.set(String(this.level.matrix[0].length));
+            levelNameInput.set(this.level.name);
         }
         if (newState === "game" && this.physics) {
             this.initializePhysics();
@@ -294,41 +297,23 @@ class Game {
         req.onerror = () => callback(null);
     }
 
-    async populateLevelList() {
-        const levelList = document.getElementById("levelList");
-        const actions = document.getElementById("levelSelectorActions");
-        levelList.innerHTML = "";
+    populateLevelList() {
         this.selectedLevel = null;
-        actions.style.display = "none";
+        selectedIdx.set(-1);
+        levelSelected.set(false);
+        selectedIsBuiltIn.set(false);
 
-        this.builtInLevels.forEach(level => this.addLevelToList(level, true));
+        const builtIn = this.builtInLevels.map(l => ({ ...l, _builtin: true }));
 
         const tx = this.db.transaction("levels", "readonly");
         const store = tx.objectStore("levels");
         const req = store.getAll();
         req.onsuccess = () => {
-            req.result.forEach(level => this.addLevelToList(level, false));
+            const custom = req.result.map(l => ({ ...l, _builtin: false }));
+            levelData.set([...builtIn, ...custom]);
         };
-    }
-
-    addLevelToList(level, isBuiltIn) {
-        const levelList = document.getElementById("levelList");
-        const li = document.createElement("li");
-        li.textContent = `${level.name} (${isBuiltIn ? 'Built-in' : 'Custom'})`;
-        li.style.cursor = "pointer";
-        li.style.padding = "4px"; // 5 * 0.8
-        li.addEventListener("click", () => {
-            this.selectedLevel = level;
-            levelList.querySelectorAll("li").forEach(l => l.style.backgroundColor = "");
-            li.style.backgroundColor = "#1a1a2e";
-            document.getElementById("levelSelectorActions").style.display = "block";
-            document.getElementById("deleteSelectedLevel").style.display = isBuiltIn ? "none" : "inline";
-        });
-        levelList.appendChild(li);
     }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    const game = new Game();
-    game.gameLoop(performance.now());
-});
+const game = new Game();
+game.gameLoop(performance.now());
