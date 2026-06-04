@@ -21,6 +21,7 @@ export class PhysicsManager {
         this.levelBodies = [];
         this.collectibles = [];
         this.hazards = [];
+        this.goals = [];
 
         // Player physics properties (tuned for 60fps)
         this.moveSpeed = 5;
@@ -70,10 +71,12 @@ export class PhysicsManager {
         this.levelBodies.forEach(body => World.remove(this.world, body));
         this.collectibles.forEach(body => World.remove(this.world, body));
         this.hazards.forEach(body => World.remove(this.world, body));
+        this.goals.forEach(body => World.remove(this.world, body));
 
         this.levelBodies = [];
         this.collectibles = [];
         this.hazards = [];
+        this.goals = [];
 
         const levelWidth = levelMatrix[0].length * tileSize;
         const levelHeight = levelMatrix.length * tileSize;
@@ -149,6 +152,7 @@ export class PhysicsManager {
                         label: 'goal',
                         render: { fillStyle: 'gold' }
                     });
+                    this.goals.push(body);
                     World.add(this.world, body);
                 } else if (tile === 5) {
                     const body = Bodies.rectangle(x + tileSize / 2, y + tileSize / 2, tileSize * 0.6, tileSize * 0.6, {
@@ -208,15 +212,25 @@ export class PhysicsManager {
             if (contact.bodyA === this.playerBody || contact.bodyB === this.playerBody) {
                 const other = contact.bodyA === this.playerBody ? contact.bodyB : contact.bodyA;
                 if (other.label === 'wall' || other.label === 'boundary') {
-                    // Check if contact is below player (ground detection)
                     const playerBottom = this.playerBody.bounds.max.y;
+                    const playerTop = this.playerBody.bounds.min.y;
                     const otherTop = other.bounds.min.y;
+                    const otherBottom = other.bounds.max.y;
 
+                    // Ground detection — contact below player
                     if (playerBottom - otherTop > -2 && playerBottom - otherTop < 5) {
                         this.playerOnGround = true;
                         this.playerCanDoubleJump = true;
                         this.coyoteTime = this.coyoteTimeMax;
                         break;
+                    }
+
+                    // Ceiling collision — contact above player, kill upward velocity
+                    if (otherBottom - playerTop > -2 && otherBottom - playerTop < 5 && this.playerBody.velocity.y < 0) {
+                        Body.setVelocity(this.playerBody, {
+                            x: this.playerBody.velocity.x,
+                            y: 0
+                        });
                     }
                 }
             }
@@ -303,7 +317,7 @@ export class PhysicsManager {
         if (!this.playerBody) return;
 
         // Jump input handling
-        const jumpKeys = keys.has("ArrowUp") || keys.has("w") || keys.has(" ");
+        const jumpKeys = keys.has("arrowup") || keys.has("w") || keys.has(" ");
 
         if (jumpKeys && !keys.get("jumpPressed")) {
             keys.set("jumpPressed", true);
@@ -324,7 +338,6 @@ export class PhysicsManager {
                     y: this.wallJumpVelocityY
                 });
                 this.playerWallSliding = false;
-                this.playerCanDoubleJump = true;
                 this.wallJumpCooldown = this.wallJumpCooldownMax;
                 this.game.audio.play("jump");
             } else if (this.playerCanDoubleJump) {
@@ -338,13 +351,20 @@ export class PhysicsManager {
             }
         }
 
-        if (!jumpKeys) {
+        // Variable jump height: cut upward velocity when key is released
+        if (!jumpKeys && keys.get("jumpPressed")) {
             keys.set("jumpPressed", false);
+            if (this.playerBody.velocity.y < -2) {
+                Body.setVelocity(this.playerBody, {
+                    x: this.playerBody.velocity.x,
+                    y: this.playerBody.velocity.y * 0.4
+                });
+            }
         }
 
         // Horizontal movement
-        const moveLeft = keys.has("ArrowLeft") || keys.has("a");
-        const moveRight = keys.has("ArrowRight") || keys.has("d");
+        const moveLeft = keys.has("arrowleft") || keys.has("a");
+        const moveRight = keys.has("arrowright") || keys.has("d");
 
         let targetVelocityX = 0;
 

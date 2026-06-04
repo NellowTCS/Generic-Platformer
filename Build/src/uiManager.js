@@ -1,5 +1,5 @@
 import { bindEvent, bindVisibility, bindClass, bindStyle, bindHtml, bindInputValue, derived, path, effect } from '@nisoku/sairin';
-import { stateSig, selectedTileSig, isDraggingSig, importExportHidden, actionsHidden, levelSelected, selectedIsBuiltIn, activeKeys, levelData, selectedIdx, levelListHtml, importExportText, levelNameInput, creatorRowsInput, creatorColsInput } from './signals.js';
+import { stateSig, selectedTileSig, isDraggingSig, importExportHidden, levelSelected, selectedIsBuiltIn, activeKeys, levelData, selectedIdx, levelListHtml, importExportText, levelNameInput, creatorRowsInput, creatorColsInput } from './signals.js';
 import { els } from './dom.js';
 import { debounce } from 'lodash';
 import { gsap } from 'gsap';
@@ -47,8 +47,50 @@ export class UIManager {
         bindInputValue(els.importExportArea, importExportText);
         bindEvent(els.importExportArea, "input", (e) => importExportText.set(e.target.value));
 
-        bindEvent(els.doc, "keydown", (e) => activeKeys.set(e.key, true));
-        bindEvent(els.doc, "keyup", (e) => { activeKeys.delete(e.key); });
+        bindEvent(els.doc, "keydown", (e) => {
+            activeKeys.set(e.key.toLowerCase(), true);
+            const state = stateSig.get();
+
+            // Creator mode shortcuts
+            if (state === "creator") {
+                if (e.ctrlKey && (e.key === 'z' || e.key === 'Z')) {
+                    e.preventDefault();
+                    if (this.game.history.undo.length > 0) {
+                        this.game.history.redo.push(JSON.parse(JSON.stringify(this.game.level.matrix)));
+                        this.game.level.matrix = this.game.history.undo.pop();
+                        this.game.adjustCanvasSize();
+                    }
+                    return;
+                }
+                if (e.ctrlKey && (e.key === 's' || e.key === 'S')) {
+                    e.preventDefault();
+                    this.game.level.name = levelNameInput.get() || "Unnamed Level";
+                    if (this.game.levelManager.validateLevel(this.game.level.matrix)) {
+                        this.game.levelManager.saveLevel(this.game.level.name, this.game.level.matrix);
+                    } else {
+                        alert("Level must have a start (P) and finish position!");
+                    }
+                    return;
+                }
+                if (e.key === '0' || e.key === '`') {
+                    selectedTileSig.set(0);
+                    return;
+                }
+                const tileNum = parseInt(e.key);
+                if (tileNum >= 1 && tileNum <= 6) {
+                    selectedTileSig.set(tileNum);
+                    return;
+                }
+            }
+
+            // Escape: go back from creator or selector to menu
+            if (e.key === 'Escape') {
+                if (state === "creator" || state === "levelSelector") {
+                    this.game.setState("menu");
+                }
+            }
+        });
+        bindEvent(els.doc, "keyup", (e) => { activeKeys.delete(e.key.toLowerCase()); });
         bindEvent(els.win, "resize", debounce(() => this.game.adjustCanvasSize(), 100));
 
         bindEvent(els.tilePalette, "click", (e) => {
@@ -59,6 +101,7 @@ export class UIManager {
         });
 
         bindEvent(this.game.canvas, "mousedown", (e) => {
+            if (e.button !== 0) return;
             isDraggingSig.set(stateSig.get() === "creator");
             if (stateSig.get() === "creator") this.handleCanvasClick(e, true);
         });
@@ -66,31 +109,29 @@ export class UIManager {
             if (isDraggingSig.get()) this.handleCanvasClick(e, false);
         });
         bindEvent(this.game.canvas, "mouseup", () => isDraggingSig.set(false));
-
-        bindEvent(els.startGame, "click", async () => {
-            await this.game.levelManager.loadDefaultLevel(this.game.builtInLevels, this.game.level);
-            this.game.adjustCanvasSize();
-            this.game.resetGameState();
-            this.game.player.setStartPosition(this.game.level.matrix, this.game.tileSize.game);
-            this.game.setState("game");
-            this.game.score = 0;
-            this.game.player.lives = 3;
+        bindEvent(this.game.canvas, "contextmenu", (e) => {
+            e.preventDefault();
+            if (stateSig.get() === "creator") this.handleCanvasClick(e, true, 0);
         });
 
-        bindEvent(els.loadGame, "click", () => {
-            this.game.loadProgress(async progress => {
-                if (progress) {
-                    this.game.score = progress.score;
-                    this.game.player.lives = progress.lives;
-                    this.game.level.name = progress.levelName;
-                    await this.game.levelManager.loadLevel(progress.levelName, this.game.level);
-                    this.game.adjustCanvasSize();
-                    this.game.player.setStartPosition(this.game.level.matrix, this.game.tileSize.game);
-                    this.game.setState("game");
-                } else {
-                    alert("No saved progress found!");
-                }
-            });
+        bindEvent(els.startGame, "click", () => {
+            this.game.currentLevelIndex = 0;
+            this.game.loadLevelByIndex(0);
+        });
+
+        bindEvent(els.loadGame, "click", async () => {
+            const progress = await this.game.loadProgress();
+            if (progress) {
+                this.game.score = progress.score;
+                this.game.player.lives = progress.lives;
+                this.game.level.name = progress.levelName;
+                await this.game.levelManager.loadLevel(progress.levelName, this.game.level);
+                this.game.adjustCanvasSize();
+                this.game.player.setStartPosition(this.game.level.matrix, this.game.tileSize.game);
+                this.game.setState("game");
+            } else {
+                alert("No saved progress found!");
+            }
         });
 
         bindEvent(els.levelSelect, "click", () => this.game.setState("levelSelector"));
@@ -250,7 +291,7 @@ export class UIManager {
         });
     }
 
-    handleCanvasClick(e, pushUndo) {
+    handleCanvasClick(e, pushUndo, tileOverride) {
         if (stateSig.get() !== "creator") return;
         const rect = this.game.canvas.getBoundingClientRect();
         const col = Math.floor((e.clientX - rect.left + window.scrollX) / this.game.tileSize.creator);
@@ -260,7 +301,7 @@ export class UIManager {
                 this.game.history.undo.push(JSON.parse(JSON.stringify(this.game.level.matrix)));
                 this.game.history.redo = [];
             }
-            this.game.level.matrix[row][col] = selectedTileSig.get();
+            this.game.level.matrix[row][col] = tileOverride !== undefined ? tileOverride : selectedTileSig.get();
         }
     }
 }

@@ -9,8 +9,6 @@ export const importExportHidden = signal(path("ui", "importExportHidden"), true)
 export const levelSelected = signal(path("ui", "levelSelected"), false);
 export const selectedIsBuiltIn = signal(path("ui", "selectedIsBuiltIn"), false);
 
-export const actionsHidden = derived(path("ui", "actionsHidden"), () => !levelSelected.get());
-
 export const activeKeys = reactiveMap();
 
 export const levelData = signal(path("ui", "levelData"), []);

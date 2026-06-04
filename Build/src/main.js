@@ -8,6 +8,7 @@ import { PhysicsManager } from './physicsManager.js';
 import { stateSig, scoreSig, selectedTileSig, isDraggingSig, levelSelected, selectedIsBuiltIn, activeKeys, levelData, selectedIdx, levelNameInput, creatorRowsInput, creatorColsInput } from './signals.js';
 import { els } from './dom.js';
 import { initSazami, compileAllPanels } from './ui-sakko.js';
+import { BUILT_IN_LEVELS } from './levels.js';
 
 // Initialize Sazami UI (theme + compile panels)
 initSazami();
@@ -36,11 +37,11 @@ class Game {
         this.history = { undo: [], redo: [] };
         this.player = new Player();
         this.physics = null; // Will be initialized after canvas is ready
+        this.currentLevelIndex = 0;
+        this.levelCompleted = false;
+        this.isDead = false;
         this.setupConstants();
-        this.builtInLevels = [{
-            name: "Level 1",
-            matrix: Array(19).fill().map(() => Array(25).fill(0))
-        }];
+        this.builtInLevels = BUILT_IN_LEVELS;
         this.initializeDB();
     }
 
@@ -49,6 +50,8 @@ class Game {
         this.FIXED_WINDOW_HEIGHT = FIXED_WINDOW_HEIGHT;
         this.score = 0;
         this.camera = { x: 0, y: 0 };
+        this.elapsedTime = 0;
+        this.invincibleTimer = 0;
     }
 
     async initializeDB() {
@@ -84,7 +87,9 @@ class Game {
             this.uiManager = new UIManager(this);
             this.physics = new PhysicsManager(this.canvas, this);
             
-            await this.levelManager.loadDefaultLevel(this.builtInLevels, this.level);
+            const lvl = this.builtInLevels[0];
+            this.level.matrix = JSON.parse(JSON.stringify(lvl.matrix));
+            this.level.name = lvl.name;
             this.adjustCanvasSize();
             this.resetGameState();
             this.player.setStartPosition(this.level.matrix, this.tileSize.game);
@@ -133,21 +138,24 @@ class Game {
 
     updateGame(deltaTime) {
         if (this.physics) {
-            // Handle input through physics manager
+            this.elapsedTime += deltaTime;
+            if (this.invincibleTimer > 0) this.invincibleTimer -= deltaTime;
+
             this.physics.handlePlayerInput(activeKeys);
-            
-            // Update physics simulation
             this.physics.update();
-            
-            // Update camera and check for level completion/collection
             this.updateCamera();
         }
     }
 
-    // Callback methods for physics manager
     handlePlayerDeath() {
+        if (this.invincibleTimer > 0 || this.isDead) return;
+        this.isDead = true;
         this.player.lives--;
         this.audio.play("death");
+        this.renderer.spawnParticles(
+            this.player.x + this.player.width / 2,
+            this.player.y + this.player.height / 2,
+            "#e94560", 16);
         if (this.player.lives <= 0) {
             alert("Game Over! Final Score: " + this.score);
             this.setState("menu");
@@ -157,82 +165,55 @@ class Game {
             if (this.physics) {
                 this.physics.setPlayerPosition(this.player.x, this.player.y);
             }
+            this.invincibleTimer = 1.5;
+            this.isDead = false;
         }
     }
 
     handleLevelComplete() {
+        if (this.levelCompleted) return;
+        this.levelCompleted = true;
         this.audio.play("win");
-        alert("Level Completed! Score: " + this.score);
-        this.setState("menu");
+        this.renderer.spawnParticles(this.player.x + this.player.width / 2, this.player.y + this.player.height / 2, "#54e346", 20);
+
+        const nextIdx = this.currentLevelIndex + 1;
+        if (nextIdx < this.builtInLevels.length) {
+            setTimeout(() => {
+                this.loadLevelByIndex(nextIdx);
+            }, 500);
+        } else {
+            setTimeout(() => {
+                alert("You beat all levels! Final Score: " + this.score);
+                this.setState("menu");
+            }, 500);
+        }
     }
 
     handleCoinCollect(coinBody) {
         if (coinBody.gridPosition) {
             const { r, c } = coinBody.gridPosition;
+            const coinX = c * this.tileSize.game + this.tileSize.game / 2;
+            const coinY = r * this.tileSize.game + this.tileSize.game / 2;
+            this.renderer.spawnParticles(coinX, coinY, "#ffcb77", 8);
             this.level.matrix[r][c] = 0;
         }
         this.score += 10;
         this.audio.play("coin");
     }
 
-    checkCollision(x, y) {
-        const corners = [
-            [x, y],
-            [x + this.player.width, y],
-            [x, y + this.player.height],
-            [x + this.player.width, y + this.player.height]
-        ];
-
-        return corners.some(([px, py]) => {
-            const col = Math.floor(px / this.tileSize.game);
-            const row = Math.floor(py / this.tileSize.game);
-            return this.isSolidTile(row, col);
-        });
-    }
-
-    checkWallCollision(x, y) {
-        const col = Math.floor(x / this.tileSize.game);
-        const row = Math.floor(y / this.tileSize.game);
-        return this.isSolidTile(row, col);
-    }
-
-    isSolidTile(row, col) {
-        if (row < 0 || row >= this.level.matrix.length ||
-            col < 0 || col >= this.level.matrix[0].length) {
-            return true;
-        }
-        return this.level.matrix[row][col] === 1;
-    }
-
-    checkTileInteractions() {
-        const playerTiles = [
-            [Math.floor(this.player.x / this.tileSize.game), Math.floor(this.player.y / this.tileSize.game)],
-            [Math.floor((this.player.x + this.player.width) / this.tileSize.game), Math.floor((this.player.y + this.player.height) / this.tileSize.game)]
-        ];
-
-        for (let [c, r] of playerTiles) {
-            if (r < 0 || r >= this.level.matrix.length || c < 0 || c >= this.level.matrix[0].length) continue;
-            const tile = this.level.matrix[r][c];
-            if (tile === 2 || tile === 3) {
-                this.player.lives--;
-                this.audio.play("death");
-                if (this.player.lives <= 0) {
-                    alert("Game Over! Final Score: " + this.score);
-                    this.setState("menu");
-                } else {
-                    this.resetGameState();
-                    this.player.setStartPosition(this.level.matrix, this.tileSize.game);
-                }
-            } else if (tile === 5) {
-                this.level.matrix[r][c] = 0;
-                this.score += 10;
-                this.audio.play("coin");
-            } else if (tile === 4) {
-                this.audio.play("win");
-                alert("Level Completed! Score: " + this.score);
-                this.setState("menu");
-            }
-        }
+    loadLevelByIndex(idx) {
+        this.currentLevelIndex = idx;
+        this.levelCompleted = false;
+        this.isDead = false;
+        const lvl = this.builtInLevels[idx];
+        this.level.matrix = JSON.parse(JSON.stringify(lvl.matrix));
+        this.level.name = lvl.name;
+        this.player.setStartPosition(this.level.matrix, this.tileSize.game);
+        this.score = 0;
+        this.player.lives = 3;
+        this.elapsedTime = 0;
+        this.invincibleTimer = 0;
+        this.setState("game");
     }
 
     updateCamera() {
@@ -243,7 +224,7 @@ class Game {
     }
 
     renderGame() {
-        this.renderer.renderGame(this.level, this.player, this.camera, this.tileSize.game, this.score, this.player.lives);
+        this.renderer.renderGame(this.level, this.player, this.camera, this.tileSize.game, this.score, this.player.lives, this.elapsedTime, this.invincibleTimer > 0);
     }
 
     renderCreator() {
@@ -251,9 +232,15 @@ class Game {
     }
 
     gameLoop(timestamp) {
+        requestAnimationFrame((ts) => this.gameLoop(ts));
+
         if (!this.lastFrame) this.lastFrame = timestamp;
         const deltaTime = (timestamp - this.lastFrame) / 1000;
         this.lastFrame = timestamp;
+
+        if (!this.renderer) return;
+
+        this.renderer.updateParticles(deltaTime);
 
         switch (this.state) {
             case "game":
@@ -264,14 +251,17 @@ class Game {
                 this.renderCreator();
                 break;
         }
-
-        requestAnimationFrame((ts) => this.gameLoop(ts));
     }
 
     setState(newState) {
         this.state = newState;
+        this.levelCompleted = false;
+        this.isDead = false;
         this.resetGameState();
         this.adjustCanvasSize();
+        if (newState !== "game" && newState !== "creator" && this.renderer) {
+            this.renderer.uiText.text = '';
+        }
         if (newState === "levelSelector") this.populateLevelList();
         if (newState === "creator") {
             creatorRowsInput.set(String(this.level.matrix.length));
@@ -286,20 +276,26 @@ class Game {
     async saveProgress() {
         const tx = this.db.transaction("progress", "readwrite");
         const store = tx.objectStore("progress");
-        await store.put({
-            id: "gameProgress",
-            score: this.score,
-            lives: this.player.lives,
-            levelName: this.level.name
+        await new Promise((resolve, reject) => {
+            const req = store.put({
+                id: "gameProgress",
+                score: this.score,
+                lives: this.player.lives,
+                levelName: this.level.name
+            });
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
         });
     }
 
-    async loadProgress(callback) {
+    async loadProgress() {
         const tx = this.db.transaction("progress", "readonly");
         const store = tx.objectStore("progress");
-        const req = store.get("gameProgress");
-        req.onsuccess = () => callback(req.result);
-        req.onerror = () => callback(null);
+        return await new Promise((resolve, reject) => {
+            const req = store.get("gameProgress");
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
     }
 
     populateLevelList() {

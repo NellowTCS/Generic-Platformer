@@ -35,23 +35,33 @@ export class LevelManager {
     async saveLevel(name, matrix) {
         const tx = this.db.transaction("levels", "readwrite");
         const store = tx.objectStore("levels");
-        await store.put({ name, matrix });
+        await new Promise((resolve, reject) => {
+            const req = store.put({ name, matrix });
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
     }
 
     async loadLevel(name, level) {
         const tx = this.db.transaction("levels", "readonly");
         const store = tx.objectStore("levels");
-        const req = store.get(name);
-        req.onsuccess = () => {
-            if (req.result) {
-                level.matrix = JSON.parse(JSON.stringify(req.result.matrix));
-            }
-        };
+        const data = await new Promise((resolve, reject) => {
+            const req = store.get(name);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+        if (data) {
+            level.matrix = JSON.parse(JSON.stringify(data.matrix));
+        }
     }
 
     async deleteLevel(name) {
         const tx = this.db.transaction("levels", "readwrite");
         const store = tx.objectStore("levels");
-        await store.delete(name);
+        await new Promise((resolve, reject) => {
+            const req = store.delete(name);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
     }
 }

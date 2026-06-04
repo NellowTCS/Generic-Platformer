@@ -6,12 +6,6 @@ export class Player {
         this.height = 0;
         this.dx = 0;
         this.dy = 0;
-        this.speed = 5;
-        this.jumpForce = -15;
-        this.wallJumpForceX = 8;
-        this.wallJumpForceY = -12;
-        this.gravity = 0.6;
-        this.maxFallSpeed = 15;
         this.onGround = false;
         this.wallSliding = false;
         this.wallDir = 0;

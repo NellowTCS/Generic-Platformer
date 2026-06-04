@@ -6,28 +6,70 @@ export class PixiRenderer {
 
         this.gameGfx = new Graphics();
         this.creatorGfx = new Graphics();
+        this.particleGfx = new Graphics();
 
         this.uiText = new Text({
             text: '',
             style: new TextStyle({
-                fontFamily: 'monospace',
-                fontSize: 16,
+                fontFamily: 'Space Grotesk, monospace',
+                fontSize: 14,
                 fill: '#54e346'
             })
         });
         this.uiText.x = 8;
         this.uiText.y = 4;
 
+        app.stage.addChild(this.particleGfx);
         app.stage.addChild(this.gameGfx);
         app.stage.addChild(this.creatorGfx);
         app.stage.addChild(this.uiText);
 
         this.creatorGfx.visible = false;
+
+        this.particles = [];
+        this.animTime = 0;
     }
 
-    renderGame(level, player, camera, tileSize, score, lives) {
+    spawnParticles(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+            const speed = 40 + Math.random() * 60;
+            this.particles.push({
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 30,
+                life: 0.6 + Math.random() * 0.3,
+                maxLife: 0.6 + Math.random() * 0.3,
+                color,
+                size: 2 + Math.random() * 3,
+            });
+        }
+    }
+
+    updateParticles(dt) {
+        const gfx = this.particleGfx;
+        gfx.clear();
+        this.animTime += dt;
+
+        this.particles = this.particles.filter(p => {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 120 * dt;
+            p.life -= dt;
+            if (p.life <= 0) return false;
+
+            const alpha = Math.max(0, p.life / p.maxLife);
+            gfx.circle(p.x - this._camX, p.y - this._camY, p.size * alpha);
+            gfx.fill({ color: p.color, alpha });
+            return true;
+        });
+    }
+
+    renderGame(level, player, camera, tileSize, score, lives, elapsed, invincible) {
         this.gameGfx.visible = true;
         this.creatorGfx.visible = false;
+        this._camX = camera.x;
+        this._camY = camera.y;
 
         const gfx = this.gameGfx;
         gfx.clear();
@@ -49,10 +91,15 @@ export class PixiRenderer {
             }
         }
 
-        gfx.rect(player.x - camera.x, player.y - camera.y, player.width, player.height);
-        gfx.fill('#ffcb77');
+        // Player with invincibility flash
+        if (!invincible || Math.floor(this.animTime * 10) % 2 === 0) {
+            gfx.rect(player.x - camera.x, player.y - camera.y, player.width, player.height);
+            gfx.fill(invincible ? '#ffffff' : '#ffcb77');
+        }
 
-        this.uiText.text = `Score: ${score} | Lives: ${lives}`;
+        const mins = Math.floor(elapsed / 60);
+        const secs = Math.floor(elapsed % 60);
+        this.uiText.text = `${level.name}  |  ${mins}:${String(secs).padStart(2, '0')}  |  Score: ${score}  |  Lives: ${lives}`;
     }
 
     renderCreator(level, tileSize) {
@@ -69,7 +116,7 @@ export class PixiRenderer {
                 this.drawTile(gfx, level.matrix[row][col],
                     col * tileSize, row * tileSize, tileSize - 1);
                 gfx.rect(col * tileSize, row * tileSize, tileSize, tileSize);
-                gfx.stroke('#e94560');
+                gfx.stroke({ color: '#e94560', width: 0.5, alpha: 0.3 });
             }
         }
     }
@@ -87,10 +134,14 @@ export class PixiRenderer {
                 gfx.closePath();
                 gfx.fill('#e94560');
                 break;
-            case 3:
+            case 3: {
                 gfx.rect(x, y, size, size);
-                gfx.fill('#ff6b6b');
+                const pulse = 0.7 + Math.sin(this.animTime * 4 + x * 0.1 + y * 0.1) * 0.3;
+                gfx.fill({ color: '#ff6b6b', alpha: pulse });
+                gfx.rect(x + 2, y + 2, size - 4, size - 4);
+                gfx.fill({ color: '#ff4444', alpha: pulse * 0.5 });
                 break;
+            }
             case 4:
                 gfx.rect(x, y, size, size);
                 gfx.fill('#54e346');
