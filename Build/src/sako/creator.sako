@@ -1,0 +1,22 @@
+<card(gap small) {
+  row(gap small) {
+    icon: "edit"
+    heading(small): "Level Editor"
+  }
+  row(gap small wrap) {
+    input(placeholder "Level Name"): ""
+    input(type "number" placeholder "Rows"): ""
+    input(type "number" placeholder "Cols"): ""
+    button(small): "Resize"
+  }
+  div: ""
+  row(gap small wrap) {
+    button(small): "Undo"
+    button(small): "Redo"
+    button(variant "primary" small): "Save"
+    button(small): "Export"
+    button(small): "Import"
+  }
+  div: ""
+  button(variant "secondary"): "Back"
+}>

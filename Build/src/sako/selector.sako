@@ -1,0 +1,13 @@
+<card {
+  row(gap small) {
+    icon: "star"
+    heading(small): "Select Level"
+  }
+  div: ""
+  row(gap small) {
+    button(variant "primary" small): "Play"
+    button(small): "Edit"
+    button(variant "danger" small): "Delete"
+  }
+  button(variant "secondary"): "Back"
+}>

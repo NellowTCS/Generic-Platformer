@@ -1,63 +1,29 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Generic Platformer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles/styles.css">
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="manifest" href="/manifest.json">
 </head>
+<body>
+  <div id="particles"></div>
 
-<body class="game-mode">
   <div id="gameContainer">
-    <canvas id="gameCanvas"></canvas>
-    <div id="menuUI">
-      <h1>Generic Platformer</h1>
-      <button id="startGame">New Game</button>
-      <button id="loadGame">Load Game</button>
-      <button id="levelSelect">Level Select</button>
-      <button id="openCreator">Level Creator</button>
+    <div id="canvasFrame">
+      <canvas id="gameCanvas"></canvas>
     </div>
-    <div id="levelSelector">
-      <h2>Select a Level</h2>
-      <ul id="levelList"></ul>
-      <div id="levelSelectorActions" style="display:none;">
-        <button id="playSelectedLevel">Play</button>
-        <button id="editSelectedLevel">Edit</button>
-        <button id="deleteSelectedLevel">Delete</button>
-      </div>
-      <button id="backToMenuFromSelector">Back</button>
-    </div>
-    <div id="creatorControls">
-      <label>Level Name: <input type="text" id="levelName" value="My Level"></label>
-      <label>Rows: <input type="number" id="creatorRows" value="19" min="5" max="50"></label>
-      <label>Cols: <input type="number" id="creatorCols" value="25" min="5" max="50"></label>
-      <button id="resizeLevel">Resize</button>
-      <div id="tilePalette">
-        <span>Tile: </span>
-        <div style="display: flex; flex-wrap: wrap;">
-          <div><button data-tile="0" title="Empty">□</button><label>Empty</label></div>
-          <div><button data-tile="1" title="Wall">█</button><label>Wall</label></div>
-          <div><button data-tile="2" title="Spikes">▲</button><label>Spikes</label></div>
-          <div><button data-tile="3" title="Lava">~</button><label>Lava</label></div>
-          <div><button data-tile="4" title="Finish">★</button><label>Finish</label></div>
-          <div><button data-tile="5" title="Coin">●</button><label>Coin</label></div>
-          <div><button data-tile="6" title="Start">P</button><label>Start</label></div>
-        </div>
-      </div>
-      <button id="undoEdit">Undo</button>
-      <button id="redoEdit">Redo</button>
-      <button id="saveLevel">Save</button>
-      <button id="exportLevel">Export</button>
-      <button id="importLevel">Import</button>
-      <textarea id="importExportArea" style="width:100%; height:80px; display:none;"></textarea>
-      <!-- 100 * 0.8 -->
-      <button id="backToMenuFromCreator">Back</button>
-    </div>
+
+    <div id="menuUI" class="panel-container" hidden></div>
+    <div id="levelSelector" class="panel-container" hidden></div>
+    <div id="creatorControls" class="panel-container panel-wide" hidden></div>
   </div>
 
   <script type="module" src="./src/main.js"></script>
 </body>
-
 </html>

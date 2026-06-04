@@ -21,6 +21,8 @@
   "homepage": "https://github.com/NellowTCS/Generic-Platformer#readme",
   "dependencies": {
     "@nisoku/sairin": "^0.1.2",
+    "@nisoku/sakko": "^0.1.5",
+    "@nisoku/sazami": "^0.1.0",
     "animejs": "^4.1.3",
     "gsap": "^3.13.0",
     "howler": "^2.2.4",

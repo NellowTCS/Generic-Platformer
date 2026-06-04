@@ -1,0 +1,10 @@
+<card(gap small) {
+  row(gap medium) {
+    icon(medium accent): "star"
+    heading(xlarge): "Generic\nPlatformer"
+  }
+  button(variant "primary"): "New Game"
+  button: "Load Game"
+  button: "Level Select"
+  button: "Open Creator"
+}>

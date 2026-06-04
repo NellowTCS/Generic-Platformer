@@ -7,6 +7,11 @@ import { UIManager } from './uiManager.js';
 import { PhysicsManager } from './physicsManager.js';
 import { stateSig, scoreSig, selectedTileSig, isDraggingSig, levelSelected, selectedIsBuiltIn, activeKeys, levelData, selectedIdx, levelNameInput, creatorRowsInput, creatorColsInput } from './signals.js';
 import { els } from './dom.js';
+import { initSazami, compileAllPanels } from './ui-sakko.js';
+
+// Initialize Sazami UI (theme + compile panels)
+initSazami();
+compileAllPanels();
 
 // Game constants
 export const FIXED_WINDOW_WIDTH = 640; // 800 * 0.8

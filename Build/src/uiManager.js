@@ -1,7 +1,8 @@
-import { bindEvent, bindVisibility, bindClass, bindStyle, bindHtml, bindInputValue, derived, path } from '@nisoku/sairin';
+import { bindEvent, bindVisibility, bindClass, bindStyle, bindHtml, bindInputValue, derived, path, effect } from '@nisoku/sairin';
 import { stateSig, selectedTileSig, isDraggingSig, importExportHidden, actionsHidden, levelSelected, selectedIsBuiltIn, activeKeys, levelData, selectedIdx, levelListHtml, importExportText, levelNameInput, creatorRowsInput, creatorColsInput } from './signals.js';
 import { els } from './dom.js';
 import { debounce } from 'lodash';
+import { gsap } from 'gsap';
 
 export class UIManager {
     constructor(game) {
@@ -36,18 +37,23 @@ export class UIManager {
 
         bindHtml(els.levelList, levelListHtml);
 
+        // Sairin v0.1.2 bindInputValue is one-way only (signal→input); add listener for input→signal
         bindInputValue(els.levelName, levelNameInput);
+        bindEvent(els.levelName, "input", (e) => levelNameInput.set(e.target.value));
         bindInputValue(els.creatorRows, creatorRowsInput);
+        bindEvent(els.creatorRows, "input", (e) => creatorRowsInput.set(e.target.value));
         bindInputValue(els.creatorCols, creatorColsInput);
+        bindEvent(els.creatorCols, "input", (e) => creatorColsInput.set(e.target.value));
         bindInputValue(els.importExportArea, importExportText);
+        bindEvent(els.importExportArea, "input", (e) => importExportText.set(e.target.value));
 
         bindEvent(els.doc, "keydown", (e) => activeKeys.set(e.key, true));
         bindEvent(els.doc, "keyup", (e) => { activeKeys.delete(e.key); });
         bindEvent(els.win, "resize", debounce(() => this.game.adjustCanvasSize(), 100));
 
         bindEvent(els.tilePalette, "click", (e) => {
-            const btn = e.target.closest("button");
-            if (btn && btn.hasAttribute("data-tile")) {
+            const btn = e.target.closest("[data-tile]");
+            if (btn) {
                 selectedTileSig.set(parseInt(btn.getAttribute("data-tile")));
             }
         });
@@ -162,7 +168,7 @@ export class UIManager {
         bindEvent(els.saveLevel, "click", async () => {
             this.game.level.name = levelNameInput.get() || "Unnamed Level";
             if (!this.game.levelManager.validateLevel(this.game.level.matrix)) {
-                alert("Level must have a start (P) and finish (★) position!");
+                alert("Level must have a start (P) and finish position!");
                 return;
             }
             await this.game.levelManager.saveLevel(this.game.level.name, this.game.level.matrix);
@@ -181,7 +187,7 @@ export class UIManager {
                     const data = JSON.parse(importExportText.get());
                     if (data.name && data.matrix) {
                         if (!this.game.levelManager.validateLevel(data.matrix)) {
-                            alert("Imported level must have a start (P) and finish (★) position!");
+                            alert("Imported level must have a start (P) and finish position!");
                             return;
                         }
                         this.game.level.name = data.name;
@@ -211,6 +217,36 @@ export class UIManager {
                 levelSelected.set(true);
                 selectedIsBuiltIn.set(data[idx]._builtin);
             }
+        });
+
+        effect(() => {
+            stateSig.get();
+            requestAnimationFrame(() => {
+                const panels = [els.menuUI, els.levelSelector, els.creatorControls];
+                const active = panels.find(el => !el.hasAttribute('hidden'));
+                if (active) {
+                    const card = active.querySelector('saz-card');
+                    if (card) {
+                        gsap.fromTo(card,
+                            { opacity: 0, y: 12, scale: 0.97 },
+                            { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: 'power3.out', clearProps: 'opacity,y,scale' }
+                        );
+                        const btns = card.querySelectorAll('saz-button');
+                        gsap.fromTo(btns,
+                            { opacity: 0, y: 8 },
+                            { opacity: 1, y: 0, duration: 0.3, stagger: 0.04, ease: 'power2.out', clearProps: 'opacity,y' }
+                        );
+                    }
+                }
+            });
+        });
+
+        gsap.to('#canvasFrame', {
+            boxShadow: '0 0 40px rgba(233,69,96,0.3), inset 0 0 60px rgba(0,0,0,0.3)',
+            duration: 3,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut'
         });
     }
 
